@@ -488,9 +488,9 @@ pub(crate) enum Reviewer {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ReviewTrigger {
     Initial,
-    SandboxRetry,
-    NetworkRetry,
-    SubcommandExecve,
+    SandboxDenial,
+    NetworkPolicyDenial,
+    ExecveIntercept,
 }
 
 #[allow(dead_code)]
@@ -498,13 +498,19 @@ pub(crate) enum ReviewTrigger {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ReviewStatus {
     Approved,
-    ApprovedForSession,
-    ApprovedExecpolicyAmendment,
-    NetworkPolicyAllow,
-    NetworkPolicyDeny,
     Denied,
     Aborted,
     TimedOut,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ReviewResolution {
+    None,
+    SessionApproval,
+    ExecPolicyAmendment,
+    NetworkPolicyAmendment,
 }
 
 #[derive(Serialize)]
@@ -521,6 +527,7 @@ pub(crate) struct CodexReviewEventParams {
     pub(crate) reviewer: Reviewer,
     pub(crate) trigger: ReviewTrigger,
     pub(crate) status: ReviewStatus,
+    pub(crate) resolution: ReviewResolution,
     pub(crate) started_at_ms: Option<u64>,
     pub(crate) completed_at_ms: u64,
     pub(crate) duration_ms: Option<u64>,
