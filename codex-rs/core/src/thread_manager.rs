@@ -1,5 +1,6 @@
 use crate::SkillsManager;
 use crate::agent::AgentControl;
+use crate::attestation::AttestationProvider;
 use crate::codex_thread::CodexThread;
 use crate::config::Config;
 use crate::config::ThreadStoreConfig;
@@ -206,6 +207,7 @@ pub(crate) struct ThreadManagerState {
     thread_store: Arc<dyn ThreadStore>,
     state_db: StateDbHandle,
     agent_graph_store: Arc<dyn AgentGraphStore>,
+    attestation_provider: Option<AttestationProvider>,
     session_source: SessionSource,
     installation_id: String,
     analytics_events_client: Option<AnalyticsEventsClient>,
@@ -273,6 +275,33 @@ impl ThreadManager {
         agent_graph_store: Arc<dyn AgentGraphStore>,
         installation_id: String,
     ) -> Self {
+        Self::new_with_attestation_provider(
+            config,
+            auth_manager,
+            session_source,
+            environment_manager,
+            analytics_events_client,
+            state_db,
+            thread_store,
+            agent_graph_store,
+            installation_id,
+            /*attestation_provider*/ None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_attestation_provider(
+        config: &Config,
+        auth_manager: Arc<AuthManager>,
+        session_source: SessionSource,
+        environment_manager: Arc<EnvironmentManager>,
+        analytics_events_client: Option<AnalyticsEventsClient>,
+        state_db: StateDbHandle,
+        thread_store: Arc<dyn ThreadStore>,
+        agent_graph_store: Arc<dyn AgentGraphStore>,
+        installation_id: String,
+        attestation_provider: Option<AttestationProvider>,
+    ) -> Self {
         let codex_home = config.codex_home.clone();
         let restriction_product = session_source.restriction_product();
         let (thread_created_tx, _) = broadcast::channel(THREAD_CREATED_CHANNEL_CAPACITY);
@@ -298,6 +327,7 @@ impl ThreadManager {
                 thread_store,
                 state_db,
                 agent_graph_store,
+                attestation_provider,
                 auth_manager,
                 session_source,
                 installation_id,
@@ -426,6 +456,7 @@ impl ThreadManager {
                 thread_store,
                 state_db,
                 agent_graph_store,
+                attestation_provider: None,
                 auth_manager,
                 session_source: SessionSource::Exec,
                 installation_id,
@@ -1179,6 +1210,7 @@ impl ThreadManagerState {
             analytics_events_client: self.analytics_events_client.clone(),
             state_db: Some(self.state_db.clone()),
             thread_store: Arc::clone(&self.thread_store),
+            attestation_provider: self.attestation_provider.clone(),
         })
         .await?;
         let new_thread = self
