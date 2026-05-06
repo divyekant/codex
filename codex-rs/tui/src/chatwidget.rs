@@ -1037,6 +1037,16 @@ pub(crate) struct ChatWidget {
     last_non_retry_error: Option<(String, String)>,
 }
 
+struct GuardianReviewNotificationInput {
+    id: String,
+    turn_id: String,
+    started_at_ms: i64,
+    completed_at_ms: Option<i64>,
+    review: codex_app_server_protocol::GuardianApprovalReview,
+    decision_source: Option<codex_app_server_protocol::AutoReviewDecisionSource>,
+    action: GuardianApprovalReviewAction,
+}
+
 #[cfg_attr(not(test), allow(dead_code))]
 enum CodexOpTarget {
     Direct(UnboundedSender<AppCommand>),
@@ -1637,6 +1647,7 @@ fn request_permissions_from_params(
     RequestPermissionsEvent {
         turn_id: params.turn_id,
         call_id: params.item_id,
+        started_at_ms: params.started_at_ms,
         reason: params.reason,
         permissions: params.permissions.into(),
         cwd: Some(params.cwd),
@@ -6371,22 +6382,26 @@ impl ChatWidget {
                 self.on_mcp_server_status_updated(notification)
             }
             ServerNotification::ItemGuardianApprovalReviewStarted(notification) => {
-                self.on_guardian_review_notification(
-                    notification.review_id,
-                    notification.turn_id,
-                    notification.review,
-                    /*decision_source*/ None,
-                    notification.action,
-                );
+                self.on_guardian_review_notification(GuardianReviewNotificationInput {
+                    id: notification.review_id,
+                    turn_id: notification.turn_id,
+                    started_at_ms: notification.started_at_ms,
+                    completed_at_ms: None,
+                    review: notification.review,
+                    decision_source: None,
+                    action: notification.action,
+                });
             }
             ServerNotification::ItemGuardianApprovalReviewCompleted(notification) => {
-                self.on_guardian_review_notification(
-                    notification.review_id,
-                    notification.turn_id,
-                    notification.review,
-                    Some(notification.decision_source),
-                    notification.action,
-                );
+                self.on_guardian_review_notification(GuardianReviewNotificationInput {
+                    id: notification.review_id,
+                    turn_id: notification.turn_id,
+                    started_at_ms: notification.started_at_ms,
+                    completed_at_ms: Some(notification.completed_at_ms),
+                    review: notification.review,
+                    decision_source: Some(notification.decision_source),
+                    action: notification.action,
+                });
             }
             ServerNotification::ThreadClosed(_) => {
                 if !from_replay {
@@ -6563,19 +6578,14 @@ impl ChatWidget {
 
     fn on_patch_apply_output_delta(&mut self, _item_id: String, _delta: String) {}
 
-    fn on_guardian_review_notification(
-        &mut self,
-        id: String,
-        turn_id: String,
-        review: codex_app_server_protocol::GuardianApprovalReview,
-        decision_source: Option<codex_app_server_protocol::AutoReviewDecisionSource>,
-        action: GuardianApprovalReviewAction,
-    ) {
+    fn on_guardian_review_notification(&mut self, input: GuardianReviewNotificationInput) {
         self.on_guardian_assessment(GuardianAssessmentEvent {
-            id,
+            id: input.id,
             target_item_id: None,
-            turn_id,
-            status: match review.status {
+            turn_id: input.turn_id,
+            started_at_ms: input.started_at_ms,
+            completed_at_ms: input.completed_at_ms,
+            status: match input.review.status {
                 codex_app_server_protocol::GuardianApprovalReviewStatus::InProgress => {
                     GuardianAssessmentStatus::InProgress
                 }
@@ -6592,7 +6602,7 @@ impl ChatWidget {
                     GuardianAssessmentStatus::Aborted
                 }
             },
-            risk_level: review.risk_level.map(|risk_level| match risk_level {
+            risk_level: input.review.risk_level.map(|risk_level| match risk_level {
                 codex_app_server_protocol::GuardianRiskLevel::Low => {
                     codex_protocol::approvals::GuardianRiskLevel::Low
                 }
@@ -6606,7 +6616,7 @@ impl ChatWidget {
                     codex_protocol::approvals::GuardianRiskLevel::Critical
                 }
             }),
-            user_authorization: review.user_authorization.map(|user_authorization| {
+            user_authorization: input.review.user_authorization.map(|user_authorization| {
                 match user_authorization {
                     codex_app_server_protocol::GuardianUserAuthorization::Unknown => {
                         codex_protocol::approvals::GuardianUserAuthorization::Unknown
@@ -6622,13 +6632,13 @@ impl ChatWidget {
                     }
                 }
             }),
-            rationale: review.rationale,
-            decision_source: decision_source.map(|source| match source {
+            rationale: input.review.rationale,
+            decision_source: input.decision_source.map(|source| match source {
                 codex_app_server_protocol::AutoReviewDecisionSource::Agent => {
                     GuardianAssessmentDecisionSource::Agent
                 }
             }),
-            action: action.into(),
+            action: input.action.into(),
         });
     }
 
