@@ -818,6 +818,7 @@ pub async fn run_main_with_transport_options(
                                 connection_id,
                                 origin,
                                 writer,
+                                binary_writer,
                                 disconnect_sender,
                             } => {
                                 let outbound_initialized = Arc::new(AtomicBool::new(false));
@@ -843,6 +844,35 @@ pub async fn run_main_with_transport_options(
                                 {
                                     break;
                                 }
+                                let upload_binary_sender = binary_writer.map(|binary_writer| {
+                                    let (upload_binary_sender, mut upload_binary_rx) =
+                                        mpsc::channel(CHANNEL_CAPACITY);
+                                    let processor = Arc::clone(&processor);
+                                    tokio::spawn(async move {
+                                        while let Some(bytes) = upload_binary_rx.recv().await {
+                                            match processor
+                                                .process_upload_binary(connection_id, bytes)
+                                                .await
+                                            {
+                                                Ok(responses) => {
+                                                    for response in responses {
+                                                        if binary_writer.send(response).await.is_err()
+                                                        {
+                                                            return;
+                                                        }
+                                                    }
+                                                }
+                                                Err(err) => {
+                                                    warn!(
+                                                        "failed to process upload binary payload: {}",
+                                                        err.message
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    });
+                                    upload_binary_sender
+                                });
                                 connections.insert(
                                     connection_id,
                                     ConnectionState::new(
@@ -850,6 +880,7 @@ pub async fn run_main_with_transport_options(
                                         outbound_initialized,
                                         outbound_experimental_api_enabled,
                                         outbound_opted_out_notification_methods,
+                                        upload_binary_sender,
                                     ),
                                 );
                             }
@@ -950,6 +981,21 @@ pub async fn run_main_with_transport_options(
                                         }
                                         processor.process_error(err).await;
                                     }
+                                }
+                            }
+                            TransportEvent::IncomingBinary { connection_id, bytes } => {
+                                let Some(connection_state) = connections.get(&connection_id) else {
+                                    warn!("dropping binary payload from unknown connection: {connection_id:?}");
+                                    continue;
+                                };
+                                let Some(upload_binary_sender) = connection_state.upload_binary_sender.clone() else {
+                                    warn!("dropping binary payload from connection without a binary lane: {connection_id:?}");
+                                    continue;
+                                };
+                                if upload_binary_sender.send(bytes).await.is_err() {
+                                    warn!(
+                                        "dropping binary payload for closed upload worker: {connection_id:?}"
+                                    );
                                 }
                             }
                         }
