@@ -76,6 +76,7 @@ impl MessageProcessor {
             thread_store,
             agent_graph_store,
             installation_id,
+            /*attestation_provider*/ None,
         ));
         Some(Self {
             outgoing,

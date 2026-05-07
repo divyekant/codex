@@ -54,6 +54,7 @@ pub async fn build_prompt_input(
         thread_store,
         agent_graph_store,
         installation_id,
+        /*attestation_provider*/ None,
     );
     let thread = thread_manager.start_thread(config).await?;
 

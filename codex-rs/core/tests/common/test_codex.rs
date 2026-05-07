@@ -443,6 +443,7 @@ impl TestCodexBuilder {
                 thread_store,
                 agent_graph_store,
                 installation_id,
+                /*attestation_provider*/ None,
             )
         } else {
             codex_core::test_support::thread_manager_with_models_provider_and_home(

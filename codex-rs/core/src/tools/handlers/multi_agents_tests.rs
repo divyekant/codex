@@ -3172,6 +3172,7 @@ async fn tool_handlers_cascade_close_and_resume_and_keep_explicitly_closed_subtr
         thread_store_from_config(&config, state_db.clone()),
         agent_graph_store_from_state_db(state_db.clone()),
         "11111111-1111-4111-8111-111111111111".to_string(),
+        /*attestation_provider*/ None,
     );
 
     let parent = manager
