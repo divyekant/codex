@@ -216,6 +216,14 @@ pub(crate) enum AppEvent {
         id: String,
     },
 
+    /// Submit user text received from an explicitly configured local inbound
+    /// channel. The app routes this through the same user-turn path as text
+    /// entered in the composer.
+    SubmitExternalUserMessage {
+        text: String,
+        source: Option<String>,
+    },
+
     /// Kick off an asynchronous file search for the given query (text after
     /// the `@`). Previous searches may be cancelled by the app layer so there
     /// is at most one in-flight search.

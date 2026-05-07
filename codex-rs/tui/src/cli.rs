@@ -1,9 +1,11 @@
 use clap::Args;
 use clap::FromArgMatches;
 use clap::Parser;
+use clap::ValueHint;
 use codex_utils_cli::ApprovalModeCliArg;
 use codex_utils_cli::CliConfigOverrides;
 use codex_utils_cli::SharedCliOptions;
+use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
 #[command(version)]
@@ -68,6 +70,18 @@ pub struct Cli {
     /// scrollback in alternate screen buffers.
     #[arg(long = "no-alt-screen", default_value_t = false)]
     pub no_alt_screen: bool,
+
+    /// [experimental] Listen on a local Unix socket for JSONL user messages.
+    ///
+    /// Each line must be a JSON object with a non-empty `text` field and an optional `source`
+    /// field. Accepted messages are submitted through the same user-turn path as composer input.
+    #[cfg(unix)]
+    #[arg(
+        long = "experimental-inbound-channel",
+        value_name = "SOCKET",
+        value_hint = ValueHint::FilePath
+    )]
+    pub experimental_inbound_channel: Option<PathBuf>,
 
     #[clap(skip)]
     pub config_overrides: CliConfigOverrides,

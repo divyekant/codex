@@ -326,6 +326,9 @@ impl App {
             AppEvent::CodexOp(op) => {
                 self.submit_active_thread_op(app_server, op).await?;
             }
+            AppEvent::SubmitExternalUserMessage { text, source: _ } => {
+                self.chat_widget.submit_external_user_message(text);
+            }
             AppEvent::AppendMessageHistoryEntry { thread_id, text } => {
                 self.append_message_history_entry(thread_id, text);
             }

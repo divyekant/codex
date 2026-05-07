@@ -1834,6 +1834,22 @@ mod tests {
         assert_eq!(args.prompt.as_deref(), Some("re-review"));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn interactive_inbound_channel_flag_parses() {
+        let cli = MultitoolCli::try_parse_from([
+            "codex",
+            "--experimental-inbound-channel",
+            "/tmp/codex-inbound.sock",
+        ])
+        .expect("parse should succeed");
+
+        assert_eq!(
+            cli.interactive.experimental_inbound_channel,
+            Some(std::path::PathBuf::from("/tmp/codex-inbound.sock"))
+        );
+    }
+
     #[test]
     fn dangerous_bypass_conflicts_with_approval_policy() {
         let err = MultitoolCli::try_parse_from([

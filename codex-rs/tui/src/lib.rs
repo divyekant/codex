@@ -128,6 +128,8 @@ mod get_git_diff;
 mod goal_display;
 mod history_cell;
 mod ide_context;
+#[cfg(unix)]
+mod inbound_channel;
 pub(crate) mod insert_history;
 pub use insert_history::insert_history_lines;
 mod key_hint;
@@ -1479,6 +1481,8 @@ async fn run_ratatui_app(
         prompt,
         shared,
         no_alt_screen,
+        #[cfg(unix)]
+        experimental_inbound_channel,
         ..
     } = cli;
     let images = shared.into_inner().images;
@@ -1529,6 +1533,8 @@ async fn run_ratatui_app(
         remote_auth_token,
         state_db,
         environment_manager,
+        #[cfg(unix)]
+        experimental_inbound_channel,
     )
     .await;
 

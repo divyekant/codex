@@ -617,6 +617,7 @@ impl App {
         remote_app_server_auth_token: Option<String>,
         state_db: Option<StateDbHandle>,
         environment_manager: Arc<EnvironmentManager>,
+        #[cfg(unix)] experimental_inbound_channel: Option<PathBuf>,
     ) -> Result<AppExitInfo> {
         use tokio_stream::StreamExt;
         let (app_event_tx, mut app_event_rx) = unbounded_channel();
@@ -919,6 +920,22 @@ See the Codex keymap documentation for supported actions and examples."
                     .await;
             }
         }
+
+        #[cfg(unix)]
+        let _inbound_channel_guard = if let Some(path) = experimental_inbound_channel {
+            Some(
+                crate::inbound_channel::start_unix_socket_listener(
+                    path.clone(),
+                    app.app_event_tx.clone(),
+                )
+                .wrap_err_with(|| {
+                    let path = path.display();
+                    format!("Failed to start inbound channel at {path}")
+                })?,
+            )
+        } else {
+            None
+        };
 
         // On startup, if a managed filesystem sandbox is active, warn about
         // world-writable dirs on Windows.
